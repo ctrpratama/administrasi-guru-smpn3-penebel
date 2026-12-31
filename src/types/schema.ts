@@ -7,6 +7,8 @@ export type ModuleStatus = 'siap_isi' | 'tersinkron' | 'draft';
 export type AttendanceStatus = 'H' | 'S' | 'I' | 'A';
 
 export interface SchoolProfile {
+  kopBarisAtas?: string;
+  tampilkanLogoKop?: boolean;
   namaSekolah: string;
   npsn: string;
   akreditasi: string;
@@ -20,6 +22,7 @@ export interface SchoolProfile {
   nipKepalaSekolah: string;
   namaGuru: string;
   nipGuru: string;
+  teacherPin?: string;
   mataPelajaran: string[];
   kelasWali: string;
   tahunAjaran: string;

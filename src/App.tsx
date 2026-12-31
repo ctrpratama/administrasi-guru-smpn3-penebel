@@ -6,9 +6,11 @@ import {
   ArrowLeft,
   CheckCircle2,
   ClipboardCheck,
-  School,
+  Users,
+  Settings,
+  LogOut,
 } from 'lucide-react';
-import { AppMode, AppState, ModuleStatus, PillarId } from './types/schema';
+import { AppMode, AppState, ModuleStatus, PillarId, SchoolProfile } from './types/schema';
 import { MODULES_CATALOG } from './data/catalog';
 import { createDemoState, createEmptyState } from './data/demoData';
 import {
@@ -22,6 +24,9 @@ import { DashboardOverview } from './components/DashboardOverview';
 import { ModuleCatalog } from './components/ModuleCatalog';
 import { SyncModal } from './components/SyncModal';
 import { PrintA4View, PrintPayload } from './components/PrintA4View';
+import { LoginScreen } from './components/LoginScreen';
+import { MuridManagerModal } from './components/MuridManagerModal';
+import { SettingsModal } from './components/SettingsModal';
 import { AbsensiWorkspace } from './components/workspaces/AbsensiWorkspace';
 import { JurnalWorkspace } from './components/workspaces/JurnalWorkspace';
 import { KaldikProtaPromesWorkspace } from './components/workspaces/KaldikProtaPromesWorkspace';
@@ -29,12 +34,23 @@ import { PenilaianWorkspace } from './components/workspaces/PenilaianWorkspace';
 import { WaliKelasWorkspace } from './components/workspaces/WaliKelasWorkspace';
 import { StructuredModuleWorkspace } from './components/workspaces/StructuredModuleWorkspace';
 
+const AUTH_KEY = 'agwk_smp3penebel_auth';
+
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadStateFromLocal() || createEmptyState());
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(AUTH_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [activeView, setActiveView] = useState<'home' | 'catalog' | 'module'>('home');
   const [activeModuleId, setActiveModuleId] = useState<string>('absensi-murid');
   const [selectedPillar, setSelectedPillar] = useState<PillarId | 'all'>('all');
   const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [muridModalOpen, setMuridModalOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [printPayload, setPrintPayload] = useState<PrintPayload | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -77,6 +93,36 @@ export default function App() {
     setSyncModalOpen(false);
     showToast('Data murid & wali kelas dikosongkan untuk I Wayan Citra Pratama, S.Pd.');
   };
+
+  const handleLoginSuccess = (updatedProfile?: Partial<SchoolProfile>) => {
+    if (updatedProfile) {
+      setState((prev) => ({
+        ...prev,
+        profile: { ...prev.profile, ...updatedProfile },
+        selectedKelas: updatedProfile.kelasWali || prev.selectedKelas,
+        selectedMapel: updatedProfile.mataPelajaran?.[0] || prev.selectedMapel,
+      }));
+    }
+    try {
+      localStorage.setItem(AUTH_KEY, 'true');
+    } catch {
+      // ignore
+    }
+    setIsLoggedIn(true);
+  };
+
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem(AUTH_KEY);
+    } catch {
+      // ignore
+    }
+    setIsLoggedIn(false);
+  };
+
+  if (!isLoggedIn) {
+    return <LoginScreen profile={state.profile} onLoginSuccess={handleLoginSuccess} />;
+  }
 
   const activeModuleMeta = MODULES_CATALOG.find((m) => m.id === activeModuleId);
 
@@ -249,8 +295,27 @@ export default function App() {
             </button>
           </nav>
 
-          {/* Sync Actions */}
-          <div className="flex items-center gap-2">
+          {/* Sync & Custom Actions */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              onClick={() => setMuridModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-2.5 sm:px-3 py-2 text-xs font-semibold text-slate-700 transition"
+              title="Upload & Kelola Daftar Murid"
+            >
+              <Users className="w-3.5 h-3.5 text-teal-700" />
+              <span className="hidden md:inline">Murid</span>
+              <span className="rounded-full bg-teal-50 text-teal-800 px-1.5 py-0.5 text-[10px] font-bold">
+                {state.muridList.length}
+              </span>
+            </button>
+            <button
+              onClick={() => setSettingsModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-2.5 sm:px-3 py-2 text-xs font-semibold text-slate-700 transition"
+              title="Pengaturan Custom Sekolah, Guru & Kop"
+            >
+              <Settings className="w-3.5 h-3.5 text-slate-600" />
+              <span className="hidden lg:inline">Custom Kop</span>
+            </button>
             <button
               onClick={handleQuickSync}
               className="hidden md:inline-flex items-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white px-3.5 py-2 text-xs font-semibold transition shadow-sm"
@@ -260,14 +325,23 @@ export default function App() {
             </button>
             <button
               onClick={() => setSyncModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-2.5 sm:px-3 py-2 text-xs font-semibold text-slate-700 transition"
             >
               <span
                 className={`w-2 h-2 rounded-full ${
                   state.syncConfig.connected ? 'bg-emerald-500' : 'bg-amber-500'
                 }`}
               />
-              {state.syncConfig.connected ? 'Drive Aktif' : `Mode ${state.syncConfig.mode.toUpperCase()}`}
+              <span className="hidden sm:inline">
+                {state.syncConfig.connected ? 'Drive Aktif' : `Mode ${state.syncConfig.mode.toUpperCase()}`}
+              </span>
+            </button>
+            <button
+              onClick={handleLogout}
+              className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-700 p-2 text-slate-500 transition"
+              title="Keluar / Ganti Akun Guru"
+            >
+              <LogOut className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -441,6 +515,34 @@ export default function App() {
         }}
         onResetDemo={handleResetDemo}
         onClearData={handleClearData}
+      />
+
+      {/* Murid Upload & Manager Modal */}
+      <MuridManagerModal
+        isOpen={muridModalOpen}
+        onClose={() => setMuridModalOpen(false)}
+        kelasDefault={state.profile.kelasWali}
+        muridList={state.muridList}
+        onUpdateMuridList={(muridList) => {
+          setState((prev) => ({ ...prev, muridList }));
+          showToast(`Daftar murid diperbarui (${muridList.length} murid).`);
+        }}
+      />
+
+      {/* Settings & Custom Kop Modal */}
+      <SettingsModal
+        isOpen={settingsModalOpen}
+        onClose={() => setSettingsModalOpen(false)}
+        profile={state.profile}
+        onSaveProfile={(profile) => {
+          setState((prev) => ({
+            ...prev,
+            profile,
+            selectedKelas: profile.kelasWali,
+            selectedMapel: profile.mataPelajaran[0] || prev.selectedMapel,
+          }));
+          showToast('Pengaturan sekolah, profil guru & kop surat A4 disimpan.');
+        }}
       />
 
       {/* A4 Print View */}

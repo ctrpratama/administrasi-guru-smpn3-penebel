@@ -9,6 +9,8 @@ MODULES_CATALOG.forEach((m) => {
 export function createDemoState(): AppState {
   return {
     profile: {
+      kopBarisAtas: 'Pemerintah Kabupaten Tabanan • Dinas Pendidikan',
+      tampilkanLogoKop: true,
       namaSekolah: 'SMP Negeri 3 Penebel',
       npsn: '50101138',
       akreditasi: 'A',
@@ -22,6 +24,7 @@ export function createDemoState(): AppState {
       nipKepalaSekolah: '.................................',
       namaGuru: 'I Wayan Citra Pratama, S.Pd.',
       nipGuru: '199102222025211047',
+      teacherPin: '123456',
       mataPelajaran: ['IPS', 'Bahasa Indonesia'],
       kelasWali: '7B',
       tahunAjaran: '2026/2027',

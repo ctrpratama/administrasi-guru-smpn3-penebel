@@ -62,14 +62,16 @@ export const PrintA4View: React.FC<PrintA4ViewProps> = ({
       <div className="print-container max-w-4xl mx-auto bg-white p-8 sm:p-12 shadow-2xl rounded-xl border border-slate-200 text-slate-900">
         {/* Kop Sekolah */}
         <header className="border-b-4 border-double border-slate-900 pb-3 mb-5 flex items-center gap-4">
-          <img
-            src={profile.logoUrl || '/logo-smpn3-penebel.png'}
-            alt={`Logo ${profile.namaSekolah}`}
-            className="w-16 h-16 object-contain shrink-0"
-          />
+          {profile.tampilkanLogoKop !== false && (
+            <img
+              src={profile.logoUrl || '/logo-smpn3-penebel.png'}
+              alt={`Logo ${profile.namaSekolah}`}
+              className="w-16 h-16 object-contain shrink-0"
+            />
+          )}
           <div className="flex-1 text-center">
             <p className="text-xs sm:text-sm font-semibold uppercase tracking-wider">
-              Pemerintah Kabupaten {profile.kabupaten} • Dinas Pendidikan
+              {profile.kopBarisAtas || `Pemerintah Kabupaten ${profile.kabupaten} • Dinas Pendidikan`}
             </p>
             <h1 className="text-lg sm:text-xl font-extrabold uppercase tracking-wide mt-0.5">
               {profile.namaSekolah}
@@ -81,7 +83,9 @@ export const PrintA4View: React.FC<PrintA4ViewProps> = ({
               NPSN: {profile.npsn} • Akreditasi: {profile.akreditasi} • Email: {profile.emailSekolah}
             </p>
           </div>
-          <div className="w-16 shrink-0 hidden sm:block" />
+          {profile.tampilkanLogoKop !== false && (
+            <div className="w-16 shrink-0 hidden sm:block" />
+          )}
         </header>
 
         {/* Judul Laporan */}
