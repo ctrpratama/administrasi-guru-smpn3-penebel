@@ -176,6 +176,15 @@ export default function App() {
               setState((prev) => syncMuridDependents(prev, [...prev.muridList, murid]));
               showToast(`Murid "${murid.nama}" ditambahkan.`);
             }}
+            onUpdateMuridPhone={(muridId, noHpOrtu) => {
+              setState((prev) => ({
+                ...prev,
+                muridList: prev.muridList.map((m) =>
+                  m.id === muridId ? { ...m, noHpOrtu } : m
+                ),
+              }));
+              showToast('Nomor WhatsApp orang tua disimpan.');
+            }}
             onSaveAttendance={(rec) => {
               setState((prev) => ({
                 ...prev,
@@ -388,30 +397,56 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="no-print max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-6">
+      <main className="no-print max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-5">
         {activeView === 'home' && (
           <>
-            <OnboardingBanner
-              mode={state.syncConfig.mode}
-              onSelectMode={(mode: AppMode) => {
-                if (mode === 'demo' && state.muridList.length === 0) {
-                  setState((prev) => ({
-                    ...createDemoState(),
-                    syncConfig: { ...prev.syncConfig, mode: 'demo' },
-                  }));
-                  showToast('Mode Demo 7B aktif beserta contoh data murid.');
-                } else {
-                  setState((prev) => ({
-                    ...prev,
-                    syncConfig: { ...prev.syncConfig, mode },
-                  }));
-                  showToast(`Mode aplikasi diubah ke ${mode.toUpperCase()}.`);
-                }
-              }}
-              onOpenSyncModal={() => setSyncModalOpen(true)}
-              onOpenCatalog={() => setActiveView('catalog')}
-              onOpenFirstModule={() => handleOpenModule('absensi-murid')}
-            />
+            {/* Panel Aksi Cepat Harian (Simpel & Ramah HP) */}
+            <section className="rounded-2xl bg-gradient-to-br from-teal-700 via-teal-800 to-slate-900 p-5 text-white shadow-lg">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <img
+                    src={state.profile.logoUrl || '/logo-smpn3-penebel.png'}
+                    alt={`Logo ${state.profile.namaSekolah}`}
+                    className="w-12 h-12 sm:w-14 sm:h-14 object-contain rounded-2xl bg-white p-1 shrink-0"
+                  />
+                  <div>
+                    <p className="text-xs text-teal-200 font-medium">
+                      {state.profile.namaSekolah} • Kelas {state.profile.kelasWali}
+                    </p>
+                    <h2 className="text-lg sm:text-xl font-extrabold tracking-tight">
+                      Halo, {state.profile.namaGuru}
+                    </h2>
+                    <p className="text-xs text-teal-100/80">
+                      Pilih tugas cepat pagi ini atau buka katalog 30 modul.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={() => handleOpenModule('absensi-murid')}
+                    className="inline-flex items-center gap-2 rounded-xl bg-white text-teal-900 px-4 py-2.5 text-xs sm:text-sm font-bold shadow-sm hover:bg-teal-50 transition"
+                  >
+                    <ClipboardCheck className="w-4 h-4 text-teal-700" />
+                    Absen Pagi &amp; WA Ortu
+                  </button>
+                  <button
+                    onClick={() => setMuridModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white transition"
+                  >
+                    <Users className="w-4 h-4" />
+                    Daftar Murid ({state.muridList.length})
+                  </button>
+                  <button
+                    onClick={() => setActiveView('catalog')}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white transition"
+                  >
+                    <Grid3X3 className="w-4 h-4" />
+                    30 Modul
+                  </button>
+                </div>
+              </div>
+            </section>
+
             <DashboardOverview
               state={state}
               onOpenModule={handleOpenModule}
@@ -419,12 +454,6 @@ export default function App() {
                 setSelectedPillar(pillarId as PillarId);
                 setActiveView('catalog');
               }}
-            />
-            <ModuleCatalog
-              selectedPillar={selectedPillar}
-              onSelectPillar={setSelectedPillar}
-              moduleStatuses={state.moduleStatuses}
-              onOpenModule={handleOpenModule}
             />
           </>
         )}
