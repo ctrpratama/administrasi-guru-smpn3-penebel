@@ -43,7 +43,7 @@ export function buildAttendanceWhatsappMessage(
   if (status === 'I') {
     return `Om Swastyastu / Selamat pagi ${sapaan}. Kami dari ${profile.namaSekolah} mengonfirmasi bahwa ananda *${murid.nama}* (Kelas ${murid.kelas || profile.kelasWali}) tercatat *IZIN* pada absensi pagi ${tglLabel}. Terima kasih atas pemberitahuannya. — ${profile.namaGuru}`;
   }
-  return `Om Swastyastu / Selamat pagi ${sapaan}. Ananda *${murid.nama}* tercatat *HADIR* pada ${tglLabel}. — ${profile.namaGuru}, ${profile.namaSekolah}`;
+  return `Om Swastyastu / Selamat pagi ${sapaan}. Kami dari ${profile.namaSekolah} (Wali Kelas ${murid.kelas || profile.kelasWali}) menginformasikan bahwa ananda *${murid.nama}* tercatat *HADIR* di sekolah pada pagi ${tglLabel}. Terima kasih. — ${profile.namaGuru}`;
 }
 
 /**

@@ -42,6 +42,7 @@ export const AbsensiWorkspace: React.FC<AbsensiWorkspaceProps> = ({
   const [newJk, setNewJk] = useState<'L' | 'P'>('L');
   const [editingPhoneId, setEditingPhoneId] = useState<string | null>(null);
   const [editingPhoneVal, setEditingPhoneVal] = useState('');
+  const [waFilter, setWaFilter] = useState<'all' | 'absent' | 'present'>('all');
   const [tab, setTab] = useState<'input' | 'rekap'>('input');
   const [tanggal, setTanggal] = useState(new Date().toISOString().slice(0, 10));
   const [mapel, setMapel] = useState(state.selectedMapel || 'IPS');
@@ -311,10 +312,7 @@ export const AbsensiWorkspace: React.FC<AbsensiWorkspaceProps> = ({
           <div className="rounded-2xl bg-white border border-slate-200 divide-y divide-slate-100 shadow-sm">
             {state.muridList.map((murid, index) => {
               const current = draftRecords[murid.id] || 'H';
-              const waUrl =
-                current !== 'H'
-                  ? buildAttendanceWhatsappUrl(murid, current, tanggal, state.profile)
-                  : null;
+              const waUrl = buildAttendanceWhatsappUrl(murid, current, tanggal, state.profile);
 
               return (
                 <div
@@ -329,7 +327,7 @@ export const AbsensiWorkspace: React.FC<AbsensiWorkspaceProps> = ({
                       NIS {murid.nis} • {murid.jenisKelamin === 'L' ? 'Laki-laki' : 'Perempuan'}
                       {murid.noHpOrtu ? ` • WA Ortu: ${murid.noHpOrtu}` : ''}
                     </p>
-                    {current !== 'H' && !murid.noHpOrtu && editingPhoneId !== murid.id && (
+                    {!murid.noHpOrtu && editingPhoneId !== murid.id && (
                       <button
                         type="button"
                         onClick={() => {
@@ -367,7 +365,7 @@ export const AbsensiWorkspace: React.FC<AbsensiWorkspaceProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {current !== 'H' && waUrl && (
+                    {waUrl && (
                       <a
                         href={waUrl}
                         target="_blank"
@@ -406,16 +404,43 @@ export const AbsensiWorkspace: React.FC<AbsensiWorkspaceProps> = ({
             })}
           </div>
 
-          {/* Panel Ringkas: Hubungi Orang Tua Murid yang Tidak Hadir Pagi Ini */}
-          {state.muridList.some((m) => (draftRecords[m.id] || 'H') !== 'H') && (
-            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-2.5">
-              <div className="flex items-center gap-2 text-emerald-900 font-bold text-sm">
-                <MessageCircle className="w-4 h-4 text-emerald-600" />
-                Hubungi Orang Tua via WhatsApp (Absensi Pagi {tanggal})
+          {/* Panel Ringkas: Hubungi Orang Tua via WhatsApp (Semua Status: H, S, I, A) */}
+          {state.muridList.length > 0 && (
+            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-emerald-900 font-bold text-sm">
+                  <MessageCircle className="w-4 h-4 text-emerald-600" />
+                  Kirim Kabar ke Orang Tua via WhatsApp ({tanggal})
+                </div>
+                <div className="flex gap-1.5 text-[11px] font-semibold">
+                  {[
+                    { id: 'all', label: 'Semua' },
+                    { id: 'present', label: 'Hadir (H)' },
+                    { id: 'absent', label: 'S / I / A' },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setWaFilter(f.id as 'all' | 'absent' | 'present')}
+                      className={`px-2.5 py-1 rounded-lg border transition ${
+                        waFilter === f.id
+                          ? 'bg-emerald-700 text-white border-emerald-700'
+                          : 'bg-white text-emerald-800 border-emerald-200'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {state.muridList
-                  .filter((m) => (draftRecords[m.id] || 'H') !== 'H')
+                  .filter((m) => {
+                    const st = draftRecords[m.id] || 'H';
+                    if (waFilter === 'present') return st === 'H';
+                    if (waFilter === 'absent') return st !== 'H';
+                    return true;
+                  })
                   .map((m) => {
                     const st = draftRecords[m.id] || 'H';
                     const url = buildAttendanceWhatsappUrl(m, st, tanggal, state.profile);
