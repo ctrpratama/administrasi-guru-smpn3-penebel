@@ -9,7 +9,8 @@ MODULES_CATALOG.forEach((m) => {
 export function createDemoState(): AppState {
   return {
     profile: {
-      kopBarisAtas: 'Pemerintah Kabupaten Tabanan • Dinas Pendidikan',
+      kopBarisAtas: 'Pemerintah Kabupaten Tabanan',
+      kopBarisKedua: 'Dinas Pendidikan Kabupaten Tabanan',
       tampilkanLogoKop: true,
       namaSekolah: 'SMP Negeri 3 Penebel',
       npsn: '50101138',
@@ -20,6 +21,7 @@ export function createDemoState(): AppState {
       provinsi: 'Bali',
       emailSekolah: 'smptigapenebel@gmail.com',
       logoUrl: '/logo-smpn3-penebel.png',
+      logoKananUrl: '/logo-kab-tabanan.png',
       kepalaSekolah: 'Kepala SMP Negeri 3 Penebel',
       nipKepalaSekolah: '.................................',
       namaGuru: 'I Wayan Citra Pratama, S.Pd.',

@@ -61,7 +61,7 @@ export const PrintA4View: React.FC<PrintA4ViewProps> = ({
       {/* Kertas A4 */}
       <div className="print-container max-w-4xl mx-auto bg-white p-8 sm:p-12 shadow-2xl rounded-xl border border-slate-200 text-slate-900">
         {/* Kop Sekolah */}
-        <header className="border-b-4 border-double border-slate-900 pb-3 mb-5 flex items-center gap-4">
+        <header className="border-b-4 border-double border-slate-900 pb-3.5 mb-5 flex items-center gap-4">
           {profile.tampilkanLogoKop !== false && (
             <img
               src={profile.logoUrl || '/logo-smpn3-penebel.png'}
@@ -69,11 +69,14 @@ export const PrintA4View: React.FC<PrintA4ViewProps> = ({
               className="w-16 h-16 object-contain shrink-0"
             />
           )}
-          <div className="flex-1 text-center">
-            <p className="text-xs sm:text-sm font-semibold uppercase tracking-wider">
-              {profile.kopBarisAtas || `Pemerintah Kabupaten ${profile.kabupaten} • Dinas Pendidikan`}
+          <div className="flex-1 text-center leading-snug">
+            <p className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-slate-800">
+              {profile.kopBarisAtas || `Pemerintah Kabupaten ${profile.kabupaten}`}
             </p>
-            <h1 className="text-lg sm:text-xl font-extrabold uppercase tracking-wide mt-0.5">
+            <p className="text-xs sm:text-sm font-bold uppercase tracking-wide text-slate-900">
+              {profile.kopBarisKedua || `Dinas Pendidikan Kabupaten ${profile.kabupaten}`}
+            </p>
+            <h1 className="text-lg sm:text-xl font-extrabold uppercase tracking-wide mt-0.5 text-slate-950">
               {profile.namaSekolah}
             </h1>
             <p className="text-[11px] sm:text-xs text-slate-700 mt-0.5">
@@ -84,7 +87,11 @@ export const PrintA4View: React.FC<PrintA4ViewProps> = ({
             </p>
           </div>
           {profile.tampilkanLogoKop !== false && (
-            <div className="w-16 shrink-0 hidden sm:block" />
+            <img
+              src={profile.logoKananUrl || '/logo-kab-tabanan.png'}
+              alt={`Logo Kabupaten ${profile.kabupaten}`}
+              className="w-16 h-16 object-contain shrink-0"
+            />
           )}
         </header>
 

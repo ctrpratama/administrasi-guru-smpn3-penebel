@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Printer, Download, FileSpreadsheet } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Printer, Download, FileSpreadsheet, Plus, Users } from 'lucide-react';
 import {
   AppState,
   AssessmentItem,
@@ -23,6 +23,7 @@ interface PenilaianWorkspaceProps {
   onUpdateGrades: (next: MuridGrade[]) => void;
   onUpdateAssessments: (next: AssessmentItem[]) => void;
   onUpdateButirSoal: (next: ButirSoalItem[]) => void;
+  onOpenMuridManager: () => void;
   onPrint: (payload: PrintPayload) => void;
 }
 
@@ -33,8 +34,12 @@ export const PenilaianWorkspace: React.FC<PenilaianWorkspaceProps> = ({
   onUpdateGrades,
   onUpdateAssessments,
   onUpdateButirSoal,
+  onOpenMuridManager,
   onPrint,
 }) => {
+  const [newAssessName, setNewAssessName] = useState('Sumatif Lingkup 1');
+  const [newAssessTp, setNewAssessTp] = useState('TP 7.1');
+  const [newAssessKktp, setNewAssessKktp] = useState(state.gradeConfig.kktp || 75);
   const { gradeConfig } = state;
   const totalBobot =
     gradeConfig.bobotFormatif +
@@ -222,7 +227,71 @@ export const PenilaianWorkspace: React.FC<PenilaianWorkspaceProps> = ({
   // 2. ANALISIS HASIL ASESMEN
   if (moduleId === 'analisis-hasil-asesmen') {
     const assessment = state.assessments[0];
-    if (!assessment) return null;
+    if (!assessment) {
+      return (
+        <div className="rounded-2xl bg-white border border-slate-200 p-5 space-y-4">
+          <div>
+            <h3 className="font-bold text-slate-900">Buat Asesmen untuk Analisis TP</h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Tambahkan asesmen baru untuk mengelompokkan murid secara otomatis ke kelompok Remedial, Tuntas, dan Pengayaan.
+            </p>
+          </div>
+          {state.muridList.length === 0 ? (
+            <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-amber-900">
+                Daftar murid masih kosong. Upload atau tambahkan daftar murid terlebih dahulu.
+              </p>
+              <button
+                onClick={onOpenMuridManager}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 text-white px-3.5 py-2 text-xs font-semibold"
+              >
+                <Users className="w-3.5 h-3.5" /> Upload Daftar Murid
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <input
+                type="text"
+                value={newAssessTp}
+                onChange={(e) => setNewAssessTp(e.target.value)}
+                placeholder="Kode TP (mis. TP 7.1)"
+                className="px-3 py-2 text-sm border border-slate-200 rounded-xl"
+              />
+              <input
+                type="text"
+                value={newAssessName}
+                onChange={(e) => setNewAssessName(e.target.value)}
+                placeholder="Nama Asesmen"
+                className="sm:col-span-2 px-3 py-2 text-sm border border-slate-200 rounded-xl"
+              />
+              <button
+                onClick={() => {
+                  const skorPerMurid: Record<string, number> = {};
+                  state.muridList.forEach((m) => {
+                    skorPerMurid[m.id] = 75;
+                  });
+                  onUpdateAssessments([
+                    {
+                      id: `as-${Date.now()}`,
+                      kodeTp: newAssessTp,
+                      namaAsesmen: newAssessName,
+                      kelas: state.selectedKelas,
+                      mapel: state.selectedMapel,
+                      tanggal: new Date().toISOString().slice(0, 10),
+                      kktp: Number(newAssessKktp) || 75,
+                      skorPerMurid,
+                    },
+                  ]);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 text-white px-4 py-2 text-sm font-semibold"
+              >
+                <Plus className="w-4 h-4" /> Buat Asesmen
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    }
     const analysis = calculateAssessmentAnalysis(assessment, state.muridList);
 
     return (
@@ -376,6 +445,56 @@ export const PenilaianWorkspace: React.FC<PenilaianWorkspaceProps> = ({
   // 4. ANALISIS BUTIR SOAL
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs sm:text-sm text-slate-600">
+          Masukkan jumlah jawaban benar kelompok atas &amp; bawah untuk menghitung Tingkat Kesukaran (P) dan Daya Pembeda (D).
+        </p>
+        <div className="flex gap-2">
+          <button
+            onClick={() =>
+              onUpdateButirSoal([
+                ...state.butirSoal,
+                {
+                  id: `bs-${Date.now()}`,
+                  nomorSoal: state.butirSoal.length + 1,
+                  mapel: state.selectedMapel,
+                  kunciJawaban: 'A',
+                  jumlahAtas: 10,
+                  benarAtas: 8,
+                  jumlahBawah: 10,
+                  benarBawah: 4,
+                  opsiCounts: { A: 12, B: 3, C: 3, D: 2 },
+                },
+              ])
+            }
+            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 text-white px-3.5 py-2 text-xs font-semibold"
+          >
+            <Plus className="w-3.5 h-3.5" /> Tambah Soal
+          </button>
+          <button
+            onClick={() =>
+              onPrint({
+                title: 'ANALISIS BUTIR SOAL',
+                headers: ['No Soal', 'Kunci', 'P (Kesukaran)', 'D (Daya Pembeda)', 'Pengecoh'],
+                rows: state.butirSoal.map((item) => {
+                  const calc = calculateItemAnalysis(item);
+                  return [
+                    `#${item.nomorSoal}`,
+                    item.kunciJawaban,
+                    `${calc.P} (${calc.kategoriKesukaran})`,
+                    `${calc.D} (${calc.kategoriDayaPembeda})`,
+                    calc.pengecohLabel,
+                  ];
+                }),
+              })
+            }
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white"
+          >
+            <Printer className="w-3.5 h-3.5" /> Cetak A4
+          </button>
+        </div>
+      </div>
+
       <div className="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-x-auto">
         <table className="w-full text-sm text-left">
           <thead className="bg-slate-50 text-xs uppercase text-slate-600 border-b">

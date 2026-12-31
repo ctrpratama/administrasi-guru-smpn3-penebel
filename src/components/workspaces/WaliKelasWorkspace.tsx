@@ -3,6 +3,9 @@ import { Sparkles, Copy, Plus, Trash2, Printer } from 'lucide-react';
 import {
   AppState,
   KasTransaksi,
+  PiketDay,
+  SeatingConfig,
+  StrukturKelasItem,
   WaliKelasRecord,
 } from '../../types/schema';
 import {
@@ -18,6 +21,9 @@ interface WaliKelasWorkspaceProps {
   state: AppState;
   onUpdateWaliRecords: (next: WaliKelasRecord[]) => void;
   onUpdateKas: (next: KasTransaksi[]) => void;
+  onUpdatePiket: (next: PiketDay[]) => void;
+  onUpdateStruktur: (next: StrukturKelasItem[]) => void;
+  onUpdateSeating: (next: SeatingConfig) => void;
   onPrint: (payload: PrintPayload) => void;
 }
 
@@ -26,6 +32,9 @@ export const WaliKelasWorkspace: React.FC<WaliKelasWorkspaceProps> = ({
   state,
   onUpdateWaliRecords,
   onUpdateKas,
+  onUpdatePiket,
+  onUpdateStruktur,
+  onUpdateSeating,
   onPrint,
 }) => {
   const [selectedMuridId, setSelectedMuridId] = useState(state.muridList[0]?.id || 'm01');
@@ -215,12 +224,26 @@ export const WaliKelasWorkspace: React.FC<WaliKelasWorkspaceProps> = ({
     return (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
-          <h3 className="font-bold text-slate-900 mb-3">Struktur Organisasi Kelas {state.profile.kelasWali}</h3>
-          <div className="space-y-2">
+          <h3 className="font-bold text-slate-900 mb-3">
+            Struktur Organisasi Kelas {state.profile.kelasWali}
+          </h3>
+          <div className="space-y-2.5">
             {state.strukturKelas.map((s, idx) => (
               <div key={idx} className="rounded-xl bg-slate-50 p-3 border border-slate-100">
                 <p className="text-[11px] font-semibold text-teal-700 uppercase">{s.jabatan}</p>
-                <p className="text-sm font-bold text-slate-900 mt-0.5">{s.namaMurid}</p>
+                <input
+                  type="text"
+                  value={s.namaMurid}
+                  onChange={(e) =>
+                    onUpdateStruktur(
+                      state.strukturKelas.map((item, i) =>
+                        i === idx ? { ...item, namaMurid: e.target.value } : item
+                      )
+                    )
+                  }
+                  placeholder={`Isi nama ${s.jabatan.toLowerCase()}...`}
+                  className="mt-1 w-full px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-900 bg-white border border-slate-200 rounded-lg"
+                />
               </div>
             ))}
           </div>
@@ -234,7 +257,7 @@ export const WaliKelasWorkspace: React.FC<WaliKelasWorkspaceProps> = ({
                 onPrint({
                   title: `JADWAL PIKET KEBERSIHAN KELAS ${state.profile.kelasWali}`,
                   headers: ['Hari', 'Petugas Piket', 'Tugas Utama'],
-                  rows: state.piket.map((p) => [p.hari, p.anggota.join(', '), p.tugasUtama]),
+                  rows: state.piket.map((p) => [p.hari, p.anggota.join(', ') || '-', p.tugasUtama]),
                 })
               }
               className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
@@ -244,14 +267,26 @@ export const WaliKelasWorkspace: React.FC<WaliKelasWorkspaceProps> = ({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {state.piket.map((p) => (
-              <div key={p.hari} className="rounded-xl border border-slate-200 p-3.5">
+              <div key={p.hari} className="rounded-xl border border-slate-200 p-3.5 space-y-2">
                 <p className="font-bold text-teal-700 text-sm">{p.hari}</p>
-                <ul className="mt-1.5 text-xs text-slate-800 space-y-0.5 list-disc list-inside">
-                  {p.anggota.map((a, i) => (
-                    <li key={i}>{a}</li>
-                  ))}
-                </ul>
-                <p className="mt-2 text-[11px] text-slate-500">{p.tugasUtama}</p>
+                <input
+                  type="text"
+                  value={p.anggota.join(', ')}
+                  onChange={(e) => {
+                    const list = e.target.value
+                      .split(',')
+                      .map((x) => x.trim())
+                      .filter(Boolean);
+                    onUpdatePiket(
+                      state.piket.map((day) =>
+                        day.hari === p.hari ? { ...day, anggota: list } : day
+                      )
+                    );
+                  }}
+                  placeholder="Nama petugas piket (pisahkan koma)..."
+                  className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg"
+                />
+                <p className="text-[11px] text-slate-500">{p.tugasUtama}</p>
               </div>
             ))}
           </div>
@@ -263,29 +298,91 @@ export const WaliKelasWorkspace: React.FC<WaliKelasWorkspaceProps> = ({
   // 3. KELOMPOK & DENAH TEMPAT DUDUK
   if (moduleId === 'kelompok-denah-duduk') {
     const muridMap = new Map(state.muridList.map((m) => [m.id, m]));
+
+    const handleAutoFillSeats = () => {
+      const nextSeats: Record<string, string> = {};
+      let idx = 0;
+      for (let r = 0; r < state.seating.rows; r += 1) {
+        for (let c = 0; c < state.seating.cols; c += 1) {
+          if (state.muridList[idx]) {
+            nextSeats[`${r}-${c}`] = state.muridList[idx].id;
+            idx += 1;
+          }
+        }
+      }
+      onUpdateSeating({ ...state.seating, seats: nextSeats });
+    };
+
+    const handleAutoGroups = () => {
+      const groupCount = 3;
+      const groups: { nama: string; anggotaIds: string[] }[] = Array.from(
+        { length: groupCount },
+        (_, i) => ({ nama: `Kelompok ${i + 1}`, anggotaIds: [] })
+      );
+      state.muridList.forEach((m, i) => {
+        groups[i % groupCount].anggotaIds.push(m.id);
+      });
+      onUpdateSeating({ ...state.seating, kelompok: groups });
+    };
+
     return (
       <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs sm:text-sm text-slate-600">
+            Pilih murid di setiap kursi atau gunakan tombol isi otomatis dari daftar murid.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={handleAutoFillSeats}
+              className="rounded-xl bg-teal-700 text-white px-3.5 py-2 text-xs font-semibold"
+            >
+              Isi Denah Otomatis
+            </button>
+            <button
+              onClick={handleAutoGroups}
+              className="rounded-xl bg-slate-900 text-white px-3.5 py-2 text-xs font-semibold"
+            >
+              Bagi 3 Kelompok Otomatis
+            </button>
+          </div>
+        </div>
+
         <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm">
           <div className="text-center mb-4">
             <div className="inline-block px-8 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold uppercase tracking-wider">
-              Papan Tulis & Meja Guru (Depan Kelas {state.seating.kelas})
+              Papan Tulis &amp; Meja Guru (Depan Kelas {state.seating.kelas})
             </div>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {Array.from({ length: state.seating.rows }).map((_, r) =>
               Array.from({ length: state.seating.cols }).map((__, c) => {
                 const key = `${r}-${c}`;
-                const mId = state.seating.seats[key];
-                const murid = mId ? muridMap.get(mId) : null;
+                const mId = state.seating.seats[key] || '';
                 return (
                   <div
                     key={key}
-                    className="rounded-xl border border-teal-200 bg-teal-50/50 p-3 text-center"
+                    className="rounded-xl border border-teal-200 bg-teal-50/50 p-2.5 text-center"
                   >
-                    <p className="text-[10px] text-slate-400">Baris {r + 1} • Kursi {c + 1}</p>
-                    <p className="text-xs font-bold text-slate-900 mt-1">
-                      {murid ? murid.nama : 'Kosong'}
+                    <p className="text-[10px] text-slate-500 mb-1">
+                      Baris {r + 1} • Kursi {c + 1}
                     </p>
+                    <select
+                      value={mId}
+                      onChange={(e) =>
+                        onUpdateSeating({
+                          ...state.seating,
+                          seats: { ...state.seating.seats, [key]: e.target.value },
+                        })
+                      }
+                      className="w-full px-2 py-1 text-xs font-semibold bg-white border border-teal-200 rounded-lg"
+                    >
+                      <option value="">-- Kosong --</option>
+                      {state.muridList.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.nama}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 );
               })
@@ -293,20 +390,22 @@ export const WaliKelasWorkspace: React.FC<WaliKelasWorkspaceProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {state.seating.kelompok.map((kel) => (
-            <div key={kel.nama} className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
-              <h4 className="font-bold text-teal-800 text-sm mb-2">{kel.nama}</h4>
-              <ul className="space-y-1 text-xs text-slate-700">
-                {kel.anggotaIds.map((id) => (
-                  <li key={id} className="px-2.5 py-1.5 rounded-lg bg-slate-50">
-                    {muridMap.get(id)?.nama || id}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
+        {state.seating.kelompok.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {state.seating.kelompok.map((kel) => (
+              <div key={kel.nama} className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
+                <h4 className="font-bold text-teal-800 text-sm mb-2">{kel.nama}</h4>
+                <ul className="space-y-1 text-xs text-slate-700">
+                  {kel.anggotaIds.map((id) => (
+                    <li key={id} className="px-2.5 py-1.5 rounded-lg bg-slate-50">
+                      {muridMap.get(id)?.nama || id}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     );
   }

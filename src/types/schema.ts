@@ -8,6 +8,7 @@ export type AttendanceStatus = 'H' | 'S' | 'I' | 'A';
 
 export interface SchoolProfile {
   kopBarisAtas?: string;
+  kopBarisKedua?: string;
   tampilkanLogoKop?: boolean;
   namaSekolah: string;
   npsn: string;
@@ -18,6 +19,7 @@ export interface SchoolProfile {
   provinsi: string;
   emailSekolah: string;
   logoUrl: string;
+  logoKananUrl?: string;
   kepalaSekolah: string;
   nipKepalaSekolah: string;
   namaGuru: string;

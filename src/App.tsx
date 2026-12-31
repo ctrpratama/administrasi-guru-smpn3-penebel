@@ -126,6 +126,45 @@ export default function App() {
 
   const activeModuleMeta = MODULES_CATALOG.find((m) => m.id === activeModuleId);
 
+  const syncMuridDependents = (prev: AppState, nextMuridList: AppState['muridList']): AppState => {
+    const existingGradesMap = new Map(prev.grades.map((g) => [g.muridId, g]));
+    const nextGrades = nextMuridList.map(
+      (m) =>
+        existingGradesMap.get(m.id) || {
+          muridId: m.id,
+          mapel: prev.selectedMapel || prev.profile.mataPelajaran[0] || 'IPS',
+          formatif: 0,
+          sumatifLingkup: 0,
+          sts: 0,
+          sas: 0,
+          catatan: '',
+        }
+    );
+
+    const existingLegerMap = new Map(prev.leger.map((l) => [l.muridId, l]));
+    const defaultMapels =
+      prev.leger[0]
+        ? Object.keys(prev.leger[0].nilaiPerMapel)
+        : ['Pend. Agama', 'PPKn', 'Bahasa Indonesia', 'Matematika', 'IPA', 'IPS', 'Bahasa Inggris'];
+
+    const nextLeger = nextMuridList.map((m) => {
+      const existing = existingLegerMap.get(m.id);
+      if (existing) return existing;
+      const nilaiPerMapel: Record<string, number> = {};
+      defaultMapels.forEach((mp) => {
+        nilaiPerMapel[mp] = 0;
+      });
+      return { muridId: m.id, nilaiPerMapel };
+    });
+
+    return {
+      ...prev,
+      muridList: nextMuridList,
+      grades: nextGrades,
+      leger: nextLeger,
+    };
+  };
+
   const renderModuleWorkspace = () => {
     if (!activeModuleMeta) return null;
     switch (activeModuleMeta.workspaceKind) {
@@ -134,10 +173,7 @@ export default function App() {
           <AbsensiWorkspace
             state={state}
             onAddMurid={(murid) => {
-              setState((prev) => ({
-                ...prev,
-                muridList: [...prev.muridList, murid],
-              }));
+              setState((prev) => syncMuridDependents(prev, [...prev.muridList, murid]));
               showToast(`Murid "${murid.nama}" ditambahkan.`);
             }}
             onSaveAttendance={(rec) => {
@@ -201,6 +237,7 @@ export default function App() {
             onUpdateGrades={(grades) => setState((prev) => ({ ...prev, grades }))}
             onUpdateAssessments={(assessments) => setState((prev) => ({ ...prev, assessments }))}
             onUpdateButirSoal={(butirSoal) => setState((prev) => ({ ...prev, butirSoal }))}
+            onOpenMuridManager={() => setMuridModalOpen(true)}
             onPrint={setPrintPayload}
           />
         );
@@ -216,6 +253,9 @@ export default function App() {
               setState((prev) => ({ ...prev, waliKelasRecords }))
             }
             onUpdateKas={(kasTransaksi) => setState((prev) => ({ ...prev, kasTransaksi }))}
+            onUpdatePiket={(piket) => setState((prev) => ({ ...prev, piket }))}
+            onUpdateStruktur={(strukturKelas) => setState((prev) => ({ ...prev, strukturKelas }))}
+            onUpdateSeating={(seating) => setState((prev) => ({ ...prev, seating }))}
             onPrint={setPrintPayload}
           />
         );
@@ -524,7 +564,7 @@ export default function App() {
         kelasDefault={state.profile.kelasWali}
         muridList={state.muridList}
         onUpdateMuridList={(muridList) => {
-          setState((prev) => ({ ...prev, muridList }));
+          setState((prev) => syncMuridDependents(prev, muridList));
           showToast(`Daftar murid diperbarui (${muridList.length} murid).`);
         }}
       />
