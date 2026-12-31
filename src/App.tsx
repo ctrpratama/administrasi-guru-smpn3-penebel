@@ -1,0 +1,454 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Cloud,
+  LayoutDashboard,
+  Grid3X3,
+  ArrowLeft,
+  CheckCircle2,
+  ClipboardCheck,
+  School,
+} from 'lucide-react';
+import { AppMode, AppState, ModuleStatus, PillarId } from './types/schema';
+import { MODULES_CATALOG } from './data/catalog';
+import { createDemoState, createEmptyState } from './data/demoData';
+import {
+  clearLocalState,
+  googleSheetsAdapter,
+  loadStateFromLocal,
+  saveStateToLocal,
+} from './lib/storage';
+import { OnboardingBanner } from './components/OnboardingBanner';
+import { DashboardOverview } from './components/DashboardOverview';
+import { ModuleCatalog } from './components/ModuleCatalog';
+import { SyncModal } from './components/SyncModal';
+import { PrintA4View, PrintPayload } from './components/PrintA4View';
+import { AbsensiWorkspace } from './components/workspaces/AbsensiWorkspace';
+import { JurnalWorkspace } from './components/workspaces/JurnalWorkspace';
+import { KaldikProtaPromesWorkspace } from './components/workspaces/KaldikProtaPromesWorkspace';
+import { PenilaianWorkspace } from './components/workspaces/PenilaianWorkspace';
+import { WaliKelasWorkspace } from './components/workspaces/WaliKelasWorkspace';
+import { StructuredModuleWorkspace } from './components/workspaces/StructuredModuleWorkspace';
+
+export default function App() {
+  const [state, setState] = useState<AppState>(() => loadStateFromLocal() || createEmptyState());
+  const [activeView, setActiveView] = useState<'home' | 'catalog' | 'module'>('home');
+  const [activeModuleId, setActiveModuleId] = useState<string>('absensi-murid');
+  const [selectedPillar, setSelectedPillar] = useState<PillarId | 'all'>('all');
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [printPayload, setPrintPayload] = useState<PrintPayload | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    saveStateToLocal(state);
+  }, [state]);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3200);
+  };
+
+  const handleOpenModule = (moduleId: string) => {
+    setActiveModuleId(moduleId);
+    setActiveView('module');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleQuickSync = async () => {
+    const res = await googleSheetsAdapter.syncToDrive(state);
+    if (res.ok) {
+      setState((prev) => ({
+        ...prev,
+        syncConfig: { ...prev.syncConfig, lastSyncAt: res.timestamp },
+      }));
+    }
+    showToast(res.message);
+  };
+
+  const handleResetDemo = () => {
+    clearLocalState();
+    setState(createDemoState());
+    setSyncModalOpen(false);
+    showToast('Data contoh Demo Kelas 7B (IPS & Bahasa Indonesia) dimuat.');
+  };
+
+  const handleClearData = () => {
+    clearLocalState();
+    setState(createEmptyState());
+    setSyncModalOpen(false);
+    showToast('Data murid & wali kelas dikosongkan untuk I Wayan Citra Pratama, S.Pd.');
+  };
+
+  const activeModuleMeta = MODULES_CATALOG.find((m) => m.id === activeModuleId);
+
+  const renderModuleWorkspace = () => {
+    if (!activeModuleMeta) return null;
+    switch (activeModuleMeta.workspaceKind) {
+      case 'absensi':
+        return (
+          <AbsensiWorkspace
+            state={state}
+            onAddMurid={(murid) => {
+              setState((prev) => ({
+                ...prev,
+                muridList: [...prev.muridList, murid],
+              }));
+              showToast(`Murid "${murid.nama}" ditambahkan.`);
+            }}
+            onSaveAttendance={(rec) => {
+              setState((prev) => ({
+                ...prev,
+                attendance: [rec, ...prev.attendance],
+                moduleStatuses: { ...prev.moduleStatuses, 'absensi-murid': 'tersinkron' },
+              }));
+              showToast('Presensi murid berhasil disimpan.');
+            }}
+            onPrint={setPrintPayload}
+          />
+        );
+      case 'jurnal':
+        return (
+          <JurnalWorkspace
+            state={state}
+            onAddJournal={(item) => {
+              setState((prev) => ({
+                ...prev,
+                journals: [item, ...prev.journals],
+                moduleStatuses: { ...prev.moduleStatuses, 'jurnal-mengajar': 'tersinkron' },
+              }));
+              showToast('Jurnal mengajar ditambahkan.');
+            }}
+            onDeleteJournal={(id) =>
+              setState((prev) => ({
+                ...prev,
+                journals: prev.journals.filter((j) => j.id !== id),
+              }))
+            }
+            onPrint={setPrintPayload}
+          />
+        );
+      case 'jadwal':
+      case 'kaldik':
+      case 'prota':
+      case 'promes':
+      case 'tracker_tp':
+        return (
+          <KaldikProtaPromesWorkspace
+            moduleId={activeModuleMeta.id}
+            state={state}
+            onUpdateKaldik={(kaldik) => setState((prev) => ({ ...prev, kaldik }))}
+            onUpdateProta={(prota) => setState((prev) => ({ ...prev, prota }))}
+            onUpdatePromes={(promes) => setState((prev) => ({ ...prev, promes }))}
+            onUpdateSchedule={(schedule) => setState((prev) => ({ ...prev, schedule }))}
+            onUpdateTpTracker={(tpTracker) => setState((prev) => ({ ...prev, tpTracker }))}
+            onPrint={setPrintPayload}
+          />
+        );
+      case 'rekap_nilai':
+      case 'analisis_asesmen':
+      case 'leger':
+      case 'analisis_butir':
+        return (
+          <PenilaianWorkspace
+            moduleId={activeModuleMeta.id}
+            state={state}
+            onUpdateGradeConfig={(gradeConfig) => setState((prev) => ({ ...prev, gradeConfig }))}
+            onUpdateGrades={(grades) => setState((prev) => ({ ...prev, grades }))}
+            onUpdateAssessments={(assessments) => setState((prev) => ({ ...prev, assessments }))}
+            onUpdateButirSoal={(butirSoal) => setState((prev) => ({ ...prev, butirSoal }))}
+            onPrint={setPrintPayload}
+          />
+        );
+      case 'wali_kelas':
+      case 'piket_struktur':
+      case 'denah_kelompok':
+      case 'kas_kelas':
+        return (
+          <WaliKelasWorkspace
+            moduleId={activeModuleMeta.id}
+            state={state}
+            onUpdateWaliRecords={(waliKelasRecords) =>
+              setState((prev) => ({ ...prev, waliKelasRecords }))
+            }
+            onUpdateKas={(kasTransaksi) => setState((prev) => ({ ...prev, kasTransaksi }))}
+            onPrint={setPrintPayload}
+          />
+        );
+      case 'structured':
+      default: {
+        const modData = state.structuredModules[activeModuleMeta.id] || {
+          columns: [
+            { key: 'uraian', label: 'Uraian', type: 'text' },
+            { key: 'keterangan', label: 'Keterangan', type: 'text' },
+          ],
+          rows: [],
+        };
+        return (
+          <StructuredModuleWorkspace
+            moduleMeta={activeModuleMeta}
+            data={modData}
+            onUpdateData={(nextData) =>
+              setState((prev) => ({
+                ...prev,
+                structuredModules: {
+                  ...prev.structuredModules,
+                  [activeModuleMeta.id]: nextData,
+                },
+              }))
+            }
+            onPrint={setPrintPayload}
+          />
+        );
+      }
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 pb-20 sm:pb-10">
+      {/* Top Navbar */}
+      <header className="no-print sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <img
+              src={state.profile.logoUrl}
+              alt={`Logo ${state.profile.namaSekolah}`}
+              className="w-10 h-10 object-contain rounded-xl bg-white p-0.5 border border-slate-200 shadow-sm"
+            />
+            <div>
+              <h1 className="text-sm sm:text-base font-extrabold text-slate-900 leading-tight">
+                Administrasi Guru & Wali Kelas
+              </h1>
+              <p className="text-[11px] text-slate-500">
+                {state.profile.namaSekolah} (NPSN {state.profile.npsn}) • {state.profile.namaGuru}
+              </p>
+            </div>
+          </div>
+
+          {/* Desktop Navigation */}
+          <nav className="hidden sm:flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+            <button
+              onClick={() => setActiveView('home')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                activeView === 'home'
+                  ? 'bg-white text-teal-800 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <LayoutDashboard className="w-3.5 h-3.5" />
+              Beranda
+            </button>
+            <button
+              onClick={() => setActiveView('catalog')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                activeView === 'catalog'
+                  ? 'bg-white text-teal-800 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Grid3X3 className="w-3.5 h-3.5" />
+              30 Modul
+            </button>
+          </nav>
+
+          {/* Sync Actions */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleQuickSync}
+              className="hidden md:inline-flex items-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white px-3.5 py-2 text-xs font-semibold transition shadow-sm"
+            >
+              <Cloud className="w-3.5 h-3.5" />
+              Simpan ke Drive
+            </button>
+            <button
+              onClick={() => setSyncModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  state.syncConfig.connected ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
+              />
+              {state.syncConfig.connected ? 'Drive Aktif' : `Mode ${state.syncConfig.mode.toUpperCase()}`}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="no-print max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-6">
+        {activeView === 'home' && (
+          <>
+            <OnboardingBanner
+              mode={state.syncConfig.mode}
+              onSelectMode={(mode: AppMode) => {
+                if (mode === 'demo' && state.muridList.length === 0) {
+                  setState((prev) => ({
+                    ...createDemoState(),
+                    syncConfig: { ...prev.syncConfig, mode: 'demo' },
+                  }));
+                  showToast('Mode Demo 7B aktif beserta contoh data murid.');
+                } else {
+                  setState((prev) => ({
+                    ...prev,
+                    syncConfig: { ...prev.syncConfig, mode },
+                  }));
+                  showToast(`Mode aplikasi diubah ke ${mode.toUpperCase()}.`);
+                }
+              }}
+              onOpenSyncModal={() => setSyncModalOpen(true)}
+              onOpenCatalog={() => setActiveView('catalog')}
+              onOpenFirstModule={() => handleOpenModule('absensi-murid')}
+            />
+            <DashboardOverview
+              state={state}
+              onOpenModule={handleOpenModule}
+              onFilterPillar={(pillarId) => {
+                setSelectedPillar(pillarId as PillarId);
+                setActiveView('catalog');
+              }}
+            />
+            <ModuleCatalog
+              selectedPillar={selectedPillar}
+              onSelectPillar={setSelectedPillar}
+              moduleStatuses={state.moduleStatuses}
+              onOpenModule={handleOpenModule}
+            />
+          </>
+        )}
+
+        {activeView === 'catalog' && (
+          <ModuleCatalog
+            selectedPillar={selectedPillar}
+            onSelectPillar={setSelectedPillar}
+            moduleStatuses={state.moduleStatuses}
+            onOpenModule={handleOpenModule}
+          />
+        )}
+
+        {activeView === 'module' && activeModuleMeta && (
+          <div className="space-y-4">
+            {/* Module Header */}
+            <div className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <button
+                  onClick={() => setActiveView('catalog')}
+                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                  title="Kembali ke Katalog"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-teal-700">
+                      Modul #{activeModuleMeta.number} • {activeModuleMeta.pillar}
+                    </span>
+                  </div>
+                  <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">
+                    {activeModuleMeta.title}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                    {activeModuleMeta.shortDesc}
+                  </p>
+                </div>
+              </div>
+
+              {/* Status Selector */}
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-medium text-slate-500">Status:</label>
+                <select
+                  value={state.moduleStatuses[activeModuleMeta.id] || activeModuleMeta.status}
+                  onChange={(e) =>
+                    setState((prev) => ({
+                      ...prev,
+                      moduleStatuses: {
+                        ...prev.moduleStatuses,
+                        [activeModuleMeta.id]: e.target.value as ModuleStatus,
+                      },
+                    }))
+                  }
+                  className="px-3 py-1.5 text-xs font-semibold border border-slate-200 rounded-xl bg-slate-50"
+                >
+                  <option value="siap_isi">Siap Isi</option>
+                  <option value="tersinkron">Tersinkron</option>
+                  <option value="draft">Draft</option>
+                </select>
+              </div>
+            </div>
+
+            {renderModuleWorkspace()}
+          </div>
+        )}
+      </main>
+
+      {/* Mobile Bottom Nav */}
+      <nav className="no-print sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-4 py-1.5">
+        <button
+          onClick={() => setActiveView('home')}
+          className={`flex flex-col items-center py-1 text-[11px] font-semibold ${
+            activeView === 'home' ? 'text-teal-700' : 'text-slate-500'
+          }`}
+        >
+          <LayoutDashboard className="w-4 h-4 mb-0.5" />
+          Beranda
+        </button>
+        <button
+          onClick={() => setActiveView('catalog')}
+          className={`flex flex-col items-center py-1 text-[11px] font-semibold ${
+            activeView === 'catalog' ? 'text-teal-700' : 'text-slate-500'
+          }`}
+        >
+          <Grid3X3 className="w-4 h-4 mb-0.5" />
+          30 Modul
+        </button>
+        <button
+          onClick={() => handleOpenModule('absensi-murid')}
+          className={`flex flex-col items-center py-1 text-[11px] font-semibold ${
+            activeView === 'module' && activeModuleId === 'absensi-murid'
+              ? 'text-teal-700'
+              : 'text-slate-500'
+          }`}
+        >
+          <ClipboardCheck className="w-4 h-4 mb-0.5" />
+          Absensi
+        </button>
+        <button
+          onClick={() => setSyncModalOpen(true)}
+          className="flex flex-col items-center py-1 text-[11px] font-semibold text-slate-500"
+        >
+          <Cloud className="w-4 h-4 mb-0.5" />
+          Drive
+        </button>
+      </nav>
+
+      {/* Toast Notification */}
+      {toast && (
+        <div className="no-print fixed bottom-16 sm:bottom-6 right-4 z-50 flex items-center gap-2 rounded-xl bg-slate-900 text-white px-4 py-3 text-xs sm:text-sm font-medium shadow-xl max-w-sm">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{toast}</span>
+        </div>
+      )}
+
+      {/* Sync Modal */}
+      <SyncModal
+        isOpen={syncModalOpen}
+        onClose={() => setSyncModalOpen(false)}
+        state={state}
+        onUpdateSyncConfig={(syncConfig) => setState((prev) => ({ ...prev, syncConfig }))}
+        onSyncSuccess={(ts) => {
+          setState((prev) => ({
+            ...prev,
+            syncConfig: { ...prev.syncConfig, lastSyncAt: ts },
+          }));
+        }}
+        onResetDemo={handleResetDemo}
+        onClearData={handleClearData}
+      />
+
+      {/* A4 Print View */}
+      <PrintA4View
+        profile={state.profile}
+        payload={printPayload}
+        onClose={() => setPrintPayload(null)}
+      />
+    </div>
+  );
+}
